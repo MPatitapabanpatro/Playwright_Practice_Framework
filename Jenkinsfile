@@ -2,6 +2,7 @@ pipeline {
     agent any
 
     stages {
+
         stage('Install Dependencies') {
             steps {
                 bat 'npm install'
@@ -12,9 +13,15 @@ pipeline {
         stage('Run Tests') {
             steps {
                 script {
-                    def status = bat(script: 'npx playwright test', returnStatus: true)
+                    def status = bat(
+                        script: 'npx playwright test',
+                        returnStatus: true
+                    )
+
+                    env.PLAYWRIGHT_EXIT_CODE = "${status}"
+
                     if (status != 0) {
-                        echo "Tests failed, but continuing to generate reports..."
+                        echo 'Playwright tests failed. Continuing to generate reports...'
                     }
                 }
             }
@@ -22,9 +29,9 @@ pipeline {
     }
 
     post {
+
         always {
             echo 'Generating HTML reports...'
-
 
             publishHTML(target: [
                 reportDir: 'playwright-report',
@@ -32,12 +39,17 @@ pipeline {
                 reportName: 'Playwright HTML Report',
                 alwaysLinkToLastBuild: true,
                 keepAll: true,
-                 alwaysLinkToLastBuild: true,
                 allowMissing: true,
                 linkRelative: false
             ])
 
-        
+            script {
+                if (env.PLAYWRIGHT_EXIT_CODE != null &&
+                    env.PLAYWRIGHT_EXIT_CODE != '0') {
+
+                    currentBuild.result = 'FAILURE'
+                }
+            }
         }
     }
 }
